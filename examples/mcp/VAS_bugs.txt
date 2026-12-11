@@ -1,0 +1,3 @@
+# Bugs in VAS : 
+
+"today": sets till_date = current_time.date() (note: that becomes a date, not a datetime; depending on DB/field type this may coerce to midnight, but mixing date+datetime can be a subtle bug).

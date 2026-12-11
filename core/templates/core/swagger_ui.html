@@ -1,0 +1,43 @@
+{% extends "drf_spectacular/swagger_ui.html" %}
+{% block head %}
+{{ block.super }}
+<style>
+  #auth-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 20px; background: #0f172a; color: #e2e8f0;
+              font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  #auth-bar a { color: #a5b4fc; }
+  #auth-bar button { background: #4f46e5; color: #fff; border: 0; border-radius: 6px; padding: 7px 14px; font: inherit; font-weight: 600; cursor: pointer; }
+  #auth-bar button:hover { background: #4338ca; }
+  #auth-msg { flex: 1 1 280px; }
+  #auth-msg.ok { color: #86efac; } #auth-msg.bad { color: #fca5a5; }
+  .swagger-ui .topbar { display: none; }
+</style>
+{% endblock %}
+{% block body %}
+<div id="auth-bar">
+  <strong>RAG Platform API</strong>
+  <button type="button" id="use-token">Use my login token</button>
+  <span id="auth-msg">Signed in to the platform in this browser? "Try it out" already runs as you. To test with a Bearer token instead,
+    click the button, or press <em>Authorize</em> and paste a Keycloak access token. <a href="{% url 'home' %}">Back to the platform</a></span>
+</div>
+{{ block.super }}
+<script>
+(function () {
+  var msg = document.getElementById('auth-msg'), timer = null;
+  function say(text, cls) { msg.textContent = text; msg.className = cls || ''; }
+  function authorise() {
+    fetch('{% url "docs_session_token" %}', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+      .then(function (r) { return r.json().then(function (body) { return { ok: r.ok, body: body }; }); })
+      .then(function (res) {
+        if (!res.ok) { say(res.body.detail || 'Could not get your token.', 'bad'); return; }
+        ui.preauthorizeApiKey('bearerAuth', res.body.access_token);
+        var left = res.body.expires_in;
+        say('Authorised as ' + res.body.username + (left ? ' for about ' + Math.max(1, Math.round(left / 60)) + ' minute(s). Click again after that.' : '.'), 'ok');
+        if (timer) clearTimeout(timer);
+        if (left) timer = setTimeout(function () { say('Your token has expired. Click "Use my login token" again.', 'bad'); }, left * 1000);
+      })
+      .catch(function () { say('Could not reach the platform.', 'bad'); });
+  }
+  document.getElementById('use-token').addEventListener('click', authorise);
+})();
+</script>
+{% endblock %}

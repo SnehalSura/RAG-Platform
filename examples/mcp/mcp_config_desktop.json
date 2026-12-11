@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "rag-platform": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "http://localhost:8001/mcp/", "--header", "Authorization:${RAG_AUTH}", "--allow-http"],
+      "env": { "RAG_AUTH": "Bearer <access token>" }
+    }
+  }
+}

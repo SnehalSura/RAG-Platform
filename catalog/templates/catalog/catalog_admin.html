@@ -1,0 +1,59 @@
+{% extends "web/base.html" %}
+{% block title %}RAG Catalog · RAG Platform{% endblock %}
+{% block content %}
+<div class="head">
+  <div>
+    <h1>RAG Catalog</h1>
+    <p class="sub">Choose which file types, approaches, chunking and retrieval strategies Developers can use when configuring an Instance. Click a section to see and change its entries.</p>
+  </div>
+</div>
+
+{% for section in sections %}
+<details class="accordion" id="{{ section.id }}" {% if section.open %}open{% endif %}>
+  <summary>
+    <span class="ico"><svg viewBox="0 0 24 24">{{ section.icon|safe }}</svg></span>
+    <span class="acc-title">
+      <h2>{{ section.title }}</h2>
+      <p>{{ section.help }}</p>
+    </span>
+    <span class="acc-meta">
+      <span class="pill on">{{ section.enabled }} of {{ section.total }} enabled</span>
+      {% if section.not_offered %}<span class="pill warn" title="Enabled, but a required model or setting is missing">{{ section.not_offered }} not offered</span>{% endif %}
+    </span>
+    <svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+  </summary>
+
+  <div class="acc-body">
+    <table>
+      <tbody>
+      {% for item in section.items %}
+        <tr>
+          <td style="width:34%">
+            <div class="cell-title">{{ item.name }}</div>
+            <div class="cell-sub">{{ item.key }}</div>
+          </td>
+          <td>
+            {% if item.file_types %}<div class="chips" style="margin-bottom:6px">{% for ft in item.file_types %}<span class="pill">{{ ft }}</span>{% endfor %}</div>{% endif %}
+            {% if item.enabled and item.unavailable_reasons %}
+              <span class="pill warn"><span class="dot"></span>Not offered</span>
+              {% for reason in item.unavailable_reasons %}<div class="cell-sub" style="margin-top:3px">{{ reason }}</div>{% endfor %}
+            {% elif item.enabled %}<span class="pill on"><span class="dot"></span>Enabled</span>
+            {% else %}<span class="pill off"><span class="dot"></span>Disabled</span>{% endif %}
+          </td>
+          <td style="width:110px;text-align:right">
+            <form method="post" action="{% url 'catalog_toggle_ui' %}">
+              {% csrf_token %}
+              <input type="hidden" name="kind" value="{{ item.kind }}">
+              <input type="hidden" name="key" value="{{ item.key }}">
+              <input type="hidden" name="enabled" value="{% if item.enabled %}0{% else %}1{% endif %}">
+              <button class="btn sm ghost">{% if item.enabled %}Disable{% else %}Enable{% endif %}</button>
+            </form>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</details>
+{% endfor %}
+{% endblock %}

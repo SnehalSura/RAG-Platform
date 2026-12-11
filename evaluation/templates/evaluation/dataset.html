@@ -1,0 +1,86 @@
+{% extends "web/base.html" %}
+{% block title %}{{ dataset.name }} · Evaluation{% endblock %}
+{% block content %}
+{% include "evaluation/_style.html" %}
+<div class="head">
+  <div>
+    <p class="muted small"><a href="{% url 'evaluation_home' %}">Evaluation</a> / Dataset</p>
+    <h1>{{ dataset.name }}</h1>
+    <p class="sub">{{ dataset.description|default:"No description." }}</p>
+  </div>
+  <a class="btn {% if not samples %}disabled{% endif %}" href="{% url 'evaluation_new_run' dataset.pk %}" {% if not samples %}aria-disabled="true" style="pointer-events:none;opacity:.5"{% endif %}>Run evaluation</a>
+</div>
+
+<div class="card section">
+  <h2>Samples <span class="muted" style="font-weight:400">({{ samples|length }})</span></h2>
+  {% if samples %}
+  <div class="table-wrap" style="margin-top:12px">
+  <table>
+    <thead><tr><th>Question</th><th>Reference answer</th><th>Expected documents</th><th></th></tr></thead>
+    <tbody>
+    {% for s in samples %}
+      <tr>
+        <td>{{ s.question }}{% if s.unanswerable %} <span class="pill warn" title="The documents do not contain the answer">unanswerable</span>{% endif %}</td>
+        <td class="small">{{ s.reference_answer|default:"—" }}</td>
+        <td class="small">{% for d in s.reference_documents %}<span class="pill">{{ d }}</span> {% empty %}—{% endfor %}</td>
+        <td style="text-align:right"><form method="post">{% csrf_token %}<input type="hidden" name="action" value="delete_sample"><input type="hidden" name="sample" value="{{ s.pk }}"><button class="btn danger sm" type="submit" aria-label="Delete sample">Delete</button></form></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="muted" style="margin-top:10px">No samples yet. Add one below or import a file.</p>
+  {% endif %}
+</div>
+
+<div class="two-col">
+  <div class="card section">
+    <h2>Add a sample</h2>
+    <form method="post" style="margin-top:12px">
+      {% csrf_token %}<input type="hidden" name="action" value="add">
+      <div class="field"><label for="s-q">Question</label><textarea id="s-q" name="question" rows="2" required></textarea></div>
+      <div class="field"><label for="s-a">Reference answer <span class="muted">(optional)</span></label><textarea id="s-a" name="reference_answer" rows="2"></textarea>
+        <span class="helptext">The correct answer. Enables correctness, similarity and context recall.</span></div>
+      <div class="field"><label for="s-d">Expected documents <span class="muted">(optional)</span></label><input type="text" id="s-d" name="reference_documents" placeholder="guide.pdf; faq.docx">
+        <span class="helptext">File names that should be retrieved. Enables hit rate, MRR and document recall.</span></div>
+      <label class="check-row" for="s-u" style="border:0;padding-top:0"><input type="checkbox" id="s-u" name="unanswerable" value="1"><span><strong>Unanswerable</strong><span class="muted small" style="display:block">The documents do not contain the answer, so the right behaviour is to say so. Tests that the Instance does not make things up.</span></span></label>
+      <button class="btn" type="submit">Add sample</button>
+    </form>
+  </div>
+  <div class="card section">
+    <h2>Import samples</h2>
+    <form method="post" enctype="multipart/form-data" style="margin-top:12px">
+      {% csrf_token %}<input type="hidden" name="action" value="import">
+      <div class="field"><label for="i-f">CSV or JSON file</label><input id="i-f" type="file" name="file" accept=".csv,.json"></div>
+      <div class="field"><label for="i-t">…or paste it</label><textarea id="i-t" name="text" rows="5" placeholder="question,reference_answer,reference_documents&#10;How long is the warranty?,Three years,guide.pdf"></textarea></div>
+      <span class="helptext">Columns: <code>question</code> (required), <code>reference_answer</code>, <code>reference_documents</code> (separate files with ;), <code>unanswerable</code> (yes/no). JSON: a list of objects with the same keys.</span>
+      <div style="margin-top:12px"><button class="btn" type="submit">Import</button></div>
+    </form>
+  </div>
+</div>
+
+{% if runs %}
+<div class="card section">
+  <h2>Recent runs</h2>
+  <div class="table-wrap" style="margin-top:12px"><table><tbody>
+  {% for r in runs %}<tr><td><a href="{% url 'evaluation_run_page' r.pk %}">{{ r.name }}</a></td><td>{{ r.instance_name }}</td><td><span class="pill {% if r.status == 'completed' %}on{% elif r.status == 'failed' %}bad{% else %}info{% endif %}">{{ r.get_status_display }}</span></td><td class="cell-sub">{{ r.created_at|date:"d M Y, H:i" }}</td></tr>{% endfor %}
+  </tbody></table></div>
+</div>
+{% endif %}
+
+<div class="card section">
+  <h2>Dataset settings</h2>
+  <form method="post" style="margin-top:12px">
+    {% csrf_token %}<input type="hidden" name="action" value="rename">
+    <div class="two-col">
+      <div class="field"><label for="d-n">Name</label><input type="text" id="d-n" name="name" value="{{ dataset.name }}" required></div>
+      <div class="field"><label for="d-d">Description</label><input type="text" id="d-d" name="description" value="{{ dataset.description }}"></div>
+    </div>
+    <button class="btn secondary" type="submit">Save</button>
+  </form>
+  <form method="post" style="margin-top:14px" onsubmit="return confirm('Delete this dataset and its runs?')">
+    {% csrf_token %}<input type="hidden" name="action" value="delete"><button class="btn danger" type="submit">Delete dataset</button>
+  </form>
+</div>
+{% endblock %}

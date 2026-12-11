@@ -1,0 +1,16 @@
+<div class="cert-slot">
+  <h4>{{ title }}</h4>
+  <p class="helptext" style="margin-bottom:10px">{{ hint }}</p>
+  <div class="form-grid">
+    <div class="field">
+      <label for="{{ pem.id_for_label }}">Paste PEM text</label>
+      {{ pem }}
+      {% for error in pem.errors %}<span class="error">{{ error }}</span>{% endfor %}
+    </div>
+    <div class="field">
+      <label for="{{ file.id_for_label }}">…or upload a file <span class="muted" style="font-weight:400">({{ extensions }})</span></label>
+      {{ file }}
+      {% for error in file.errors %}<span class="error">{{ error }}</span>{% endfor %}
+    </div>
+  </div>
+</div>

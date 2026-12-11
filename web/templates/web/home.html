@@ -1,0 +1,42 @@
+{% extends "web/base.html" %}
+{% block title %}Home · RAG Platform{% endblock %}
+{% block content %}
+<div class="head">
+  <div>
+    <h1>Welcome{% if request.user.first_name %}, {{ request.user.first_name }}{% endif %}</h1>
+    <p class="sub">Build RAG Instances, manage models and chat with your documents.</p>
+  </div>
+  <a class="btn" href="{% url 'instance_create' %}">Create Instance</a>
+</div>
+
+<div class="stat-grid">
+  <a class="stat" href="{% url 'instance_list' %}">
+    <div class="ico"><svg viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7z"/><path d="m2 12 10 5 10-5"/><path d="m2 17 10 5 10-5"/></svg></div>
+    <div class="num">{{ stats.instances }}</div><div class="label">{% if is_admin %}Instances{% else %}Your Instances{% endif %}</div>
+  </a>
+  <div class="stat">
+    <div class="ico"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg></div>
+    <div class="num">{{ stats.documents }}</div><div class="label">Documents uploaded</div>
+  </div>
+  <a class="stat" href="{% url 'chat' %}">
+    <div class="ico"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div>
+    <div class="num">{{ stats.chat_instances }}</div><div class="label">Instances you can chat with</div>
+  </a>
+  {% if is_admin %}
+  <a class="stat" href="{% url 'model_list' %}">
+    <div class="ico"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg></div>
+    <div class="num">{{ stats.models }}</div><div class="label">Active models</div>
+  </a>
+  {% endif %}
+</div>
+
+<div class="card section">
+  <h2>Getting started</h2>
+  <ol class="muted" style="margin:10px 0 0;padding-left:20px;line-height:1.9">
+    {% if is_admin %}<li><a href="{% url 'model_list' %}">Register models</a> (embedding, LLM, VLM, reranker, …) your Instances will use.</li>
+    <li>Choose what is on offer in the <a href="{% url 'catalog_admin_page' %}">RAG Catalog</a>.</li>{% endif %}
+    <li><a href="{% url 'instance_create' %}">Create an Instance</a> and pick a RAG approach for each file type.</li>
+    <li>Upload files on the Instance page, then grant End Users access to chat.</li>
+  </ol>
+</div>
+{% endblock %}

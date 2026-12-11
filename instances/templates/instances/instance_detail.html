@@ -1,0 +1,123 @@
+{% extends "web/base.html" %}
+{% load accounts_extras %}
+{% block title %}{{ instance.name }} · RAG Platform{% endblock %}
+{% block content %}
+<div class="head">
+  <div>
+    <div class="crumbs"><a href="{% url 'instance_list' %}">Instances</a> / {{ instance.name }}</div>
+    <h1>{{ instance.name }}</h1>
+    <p class="sub">{{ instance.description|default:"No description." }}</p>
+  </div>
+  <div class="row-actions">
+    <a class="btn ghost" href="{% url 'chat' %}?instance={{ instance.pk }}">Open in Chat</a>
+    <a class="btn" href="{% url 'instance_edit' instance.pk %}">Edit</a>
+  </div>
+</div>
+
+<div class="card section">
+  <dl class="kv">
+    <dt>Owner</dt><dd>{{ instance.owner|display_name }}</dd>
+    <dt>Answer LLM</dt><dd>{{ instance.llm.name }}</dd>
+    <dt>Created</dt><dd>{{ instance.created_at|date:"j M Y, H:i" }}</dd>
+  </dl>
+</div>
+
+<div class="card section">
+  <h2>File types &amp; RAG configuration</h2>
+  {% for c in data.file_types %}
+    <div class="cert-slot">
+      <div class="card-head" style="margin-bottom:6px">
+        <h4><span class="pill info">{{ c.file_type|upper }}</span> &nbsp;{{ c.approach_id }}</h4>
+      </div>
+      <dl class="kv small" style="grid-template-columns:120px 1fr">
+        {% if c.chunking %}<dt>Chunking</dt><dd>{{ c.chunking.strategy }} <span class="muted">{{ c.chunking.params }}</span></dd>{% endif %}
+        {% if c.retrieval %}<dt>Retrieval</dt><dd>{{ c.retrieval.strategy }} <span class="muted">{{ c.retrieval.params }}</span></dd>{% endif %}
+        {% if c.reranking %}<dt>Reranking</dt><dd><span class="muted">{{ c.reranking.params }}</span></dd>{% endif %}
+        {% if c.options %}<dt>Options</dt><dd><span class="muted">{{ c.options }}</span></dd>{% endif %}
+        <dt>Models</dt><dd>{% for role, m in c.models.items %}<span class="pill">{{ role }}: {{ m.name }}</span> {% endfor %}</dd>
+      </dl>
+    </div>
+  {% empty %}<p class="muted">No file types configured. This Instance uses the database only.</p>{% endfor %}
+</div>
+
+<div class="card section">
+  <h2>Documents</h2>
+  {% if accepted %}
+  <p class="muted small" style="margin-bottom:12px">Accepted: {% for ft, exts in accepted.items %}<strong>{{ ft }}</strong> ({{ exts|join:" " }}){% if not forloop.last %}; {% endif %}{% endfor %}. Files are stored in MinIO.</p>
+  <form method="post" enctype="multipart/form-data" action="{% url 'document_upload' instance.pk %}" class="dropzone row-actions">
+    {% csrf_token %}
+    <input type="file" name="files" multiple required>
+    <button class="btn sm">Upload</button>
+  </form>
+  {% else %}
+  <p class="muted">This Instance has no file types configured, so it does not accept uploads. Edit the Instance to add file types.</p>
+  {% endif %}
+  {% if documents %}
+  <table style="margin-top:16px">
+    <thead><tr><th>File</th><th>Type</th><th>Size</th><th>Status</th><th>Uploaded</th><th></th></tr></thead>
+    <tbody>
+    {% for d in documents %}
+      <tr>
+        <td class="cell-title">{{ d.original_name }}</td><td><span class="pill">{{ d.file_type }}</span></td><td>{{ d.size|filesizeformat }}</td>
+        <td>
+          <span class="pill {% if d.status == 'ready' %}on{% elif d.status == 'failed' %}bad{% else %}warn{% endif %}">{{ d.get_status_display }}{% if d.status == 'ready' %} · {{ d.chunk_count }} chunk{{ d.chunk_count|pluralize }}{% endif %}</span>
+          {% if d.status == 'uploaded' or d.status == 'processing' %}<div class="cell-sub" data-pending>{% with job=d.jobs.first %}{% if job and job.stage %}{{ job.stage|capfirst }}… {{ job.progress }}%{% else %}Waiting for a worker…{% endif %}{% endwith %}</div>{% endif %}
+          {% if d.error %}<div class="error small" style="margin-top:4px">{{ d.error }}</div>{% endif %}
+        </td>
+        <td class="cell-sub">{{ d.created_at|date:"j M Y, H:i" }}{% if d.uploaded_by %} · {{ d.uploaded_by|display_name }}{% endif %}</td>
+        <td style="text-align:right"><div class="row-actions" style="justify-content:flex-end">
+          {% if d.status == 'ready' or d.status == 'failed' %}<form method="post" action="{% url 'document_reprocess_ui' instance.pk d.pk %}">{% csrf_token %}<button class="btn sm ghost">Reprocess</button></form>{% endif %}
+          <form method="post" action="{% url 'document_delete' instance.pk d.pk %}" onsubmit="return confirm('Delete this file and its search index?')">{% csrf_token %}<button class="btn sm ghost danger">Delete</button></form>
+        </div></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted small" style="margin-top:12px">Each file is parsed, chunked, embedded and indexed in Milvus in the background using this Instance's settings. <a href="{% url 'chat' %}?instance={{ instance.pk }}">Ask questions</a> once it shows Ready.</p>
+  {% endif %}
+</div>
+
+<div class="card section">
+  <h2>Database Configuration</h2>
+  {% if data.database %}
+    <dl class="kv" style="margin-top:10px">
+      <dt>Trino</dt><dd>{{ data.database.host }}:{{ data.database.port }}{% if data.database.use_https %} <span class="pill">HTTPS</span>{% endif %}</dd>
+      <dt>Catalog / schema</dt><dd>{{ data.database.catalog }} / {{ data.database.schema }}</dd>
+      <dt>User</dt><dd>{{ data.database.username }}{% if data.database.has_password %} <span class="pill on">password stored</span>{% endif %}</dd>
+    </dl>
+  {% else %}<p class="muted">Not enabled.</p>{% endif %}
+</div>
+
+<div class="card section">
+  <h2>Who can chat with this Instance</h2>
+  <p class="muted small" style="margin-bottom:12px">You and Admins always can. Grant access to End Users here; they only see Instances they were given.</p>
+  {% if grants %}
+  <table>
+    <tbody>
+    {% for g in grants %}
+      <tr>
+        <td><span class="cell-title">{{ g.user|display_name }}</span> <span class="muted">{{ g.user.get_full_name }}</span></td>
+        <td><span class="pill">{{ g.user.profile.role }}</span></td>
+        <td style="text-align:right"><form method="post" action="{% url 'instance_access_remove' instance.pk g.user.pk %}">{% csrf_token %}<button class="btn sm ghost">Remove</button></form></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="muted">No one yet.</p>{% endif %}
+  {% if candidates %}
+  <form method="post" action="{% url 'instance_access_add' instance.pk %}" class="row-actions" style="margin-top:16px">
+    {% csrf_token %}
+    <select name="user" required style="max-width:360px">
+      <option value="">Choose a user…</option>
+      {% for u in candidates %}<option value="{{ u.pk }}">{{ u|display_name }}{% if u.get_full_name %} — {{ u.get_full_name }}{% endif %} ({{ u.profile.role }})</option>{% endfor %}
+    </select>
+    <button class="btn sm">Grant access</button>
+  </form>
+  {% else %}<p class="muted small" style="margin-top:14px">No more users to add. Users appear here after their first sign-in.</p>{% endif %}
+</div>
+
+<script>
+  // While anything is still queued or processing, refresh to show progress.
+  if (document.querySelector('[data-pending]')) { setTimeout(function () { location.reload(); }, 4000); }
+</script>
+{% endblock %}

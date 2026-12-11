@@ -1,0 +1,86 @@
+{% extends "web/base.html" %}
+{% block title %}Evaluation · RAG Platform{% endblock %}
+{% block content %}
+{% include "evaluation/_style.html" %}
+<div class="head">
+  <div>
+    <h1>Evaluation</h1>
+    <p class="sub">Measure how well an Instance retrieves and answers. Build a dataset of questions, run it against an Instance, and compare runs after you change its configuration.</p>
+  </div>
+</div>
+
+<div class="card section">
+  <h2>Datasets</h2>
+  <p class="muted small">A dataset is a list of test questions. Add reference answers and expected documents to unlock correctness, recall and hit-rate metrics.</p>
+  {% if datasets %}
+  <div class="table-wrap" style="margin-top:12px">
+  <table>
+    <thead><tr><th>Dataset</th><th>Samples</th><th>Updated</th><th></th></tr></thead>
+    <tbody>
+    {% for d in datasets %}
+      <tr>
+        <td><a class="cell-title" href="{% url 'evaluation_dataset_page' d.pk %}">{{ d.name }}</a><div class="cell-sub">{{ d.description|truncatechars:90 }}</div></td>
+        <td>{{ d.samples.count }}</td>
+        <td class="cell-sub">{{ d.updated_at|date:"d M Y, H:i" }}</td>
+        <td style="text-align:right"><a class="btn secondary sm" href="{% url 'evaluation_dataset_page' d.pk %}">Open</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+  <form method="post" enctype="multipart/form-data" style="margin-top:18px">
+    {% csrf_token %}
+    <h3>New dataset</h3>
+    <div class="two-col" style="margin-top:8px">
+      <div class="field"><label for="ds-name">Name</label><input type="text" id="ds-name" name="name" required></div>
+      <div class="field"><label for="ds-file">Import samples (optional)</label><input id="ds-file" type="file" name="file" accept=".csv,.json">
+        <span class="helptext">CSV or JSON with a <code>question</code> column and optionally <code>reference_answer</code> and <code>reference_documents</code> (file names separated by ;).</span></div>
+    </div>
+    <div class="field"><label for="ds-desc">Description</label><input type="text" id="ds-desc" name="description"></div>
+    <button class="btn" type="submit">Create dataset</button>
+  </form>
+</div>
+
+<div class="card section">
+  <div class="card-head"><h2 style="margin:0">Runs</h2></div>
+  {% if runs %}
+  <form method="get" action="{% url 'evaluation_compare_page' %}">
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th style="width:34px"></th><th>Run</th><th>Instance</th><th>Status</th><th>Created</th><th></th></tr></thead>
+    <tbody>
+    {% for r in runs %}
+      <tr>
+        <td><input type="checkbox" class="cmp" value="{{ r.pk }}" aria-label="Select run {{ r.pk }} to compare"></td>
+        <td><a class="cell-title" href="{% url 'evaluation_run_page' r.pk %}">{{ r.name }}</a><div class="cell-sub">{{ r.dataset.name }}</div></td>
+        <td>{{ r.instance_name }}</td>
+        <td><span class="pill {% if r.status == 'completed' %}on{% elif r.status == 'failed' %}bad{% else %}info{% endif %}">{{ r.get_status_display }}{% if r.status == 'running' %} {{ r.progress }}%{% endif %}</span></td>
+        <td class="cell-sub">{{ r.created_at|date:"d M Y, H:i" }}</td>
+        <td style="text-align:right"><a class="btn secondary sm" href="{% url 'evaluation_run_page' r.pk %}">Open</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <input type="hidden" name="ids" id="cmp-ids">
+  <div style="margin-top:12px"><button class="btn" id="cmp-btn" type="submit" disabled>Compare selected runs</button> <span class="muted small" id="cmp-help">Tick two or more runs.</span></div>
+  </form>
+  {% else %}
+  <p class="muted" style="margin-top:10px">No runs yet. Open a dataset and choose <strong>Run evaluation</strong>.</p>
+  {% endif %}
+</div>
+
+<script>
+(function () {
+  var boxes = document.querySelectorAll('.cmp'), btn = document.getElementById('cmp-btn'), ids = document.getElementById('cmp-ids');
+  function update() {
+    var picked = Array.prototype.filter.call(boxes, function (b) { return b.checked; }).map(function (b) { return b.value; });
+    if (ids) ids.value = picked.join(',');
+    if (btn) btn.disabled = picked.length < 2;
+  }
+  boxes.forEach(function (b) { b.addEventListener('change', update); });
+  {% if running %}setTimeout(function () { location.reload(); }, 6000);{% endif %}
+})();
+</script>
+{% endblock %}

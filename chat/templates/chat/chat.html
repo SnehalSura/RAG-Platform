@@ -1,0 +1,67 @@
+{% extends "web/base.html" %}
+{% load static %}
+{% block title %}RAG Chat · RAG Platform{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'chat/chat.css' %}?v={{ asset_version }}">{% endblock %}
+{% block main_class %}main-chat{% endblock %}
+{% block container_class %}wide{% endblock %}
+{% block content %}
+<div class="chat-shell">
+  <div class="chat-toolbar">
+    <h1>RAG Chat</h1>
+    {% if instances %}
+    <form method="get" class="toolbar-form">
+      <select id="instance-select" name="instance" onchange="this.form.submit()" aria-label="RAG Instance">
+        {% if not selected %}<option value="">Choose an Instance…</option>{% endif %}
+        {% for i in instances %}<option value="{{ i.id }}" {% if selected and selected.id == i.id %}selected{% endif %}>{{ i.name }}</option>{% endfor %}
+      </select>
+      <noscript><button class="btn sm">Open</button></noscript>
+    </form>
+    {% endif %}
+    {% if selected %}
+    <div class="chips">
+      {% for label in selected.file_types %}<span class="pill info">{{ label }}</span>{% endfor %}
+      {% if selected.has_database %}<span class="pill on">Database</span>{% endif %}
+      <span class="pill {% if selected.ready_count %}on{% else %}warn{% endif %}">{{ selected.ready_count }}/{{ selected.document_count }} ready</span>
+    </div>
+    <span class="grow"></span>
+    {% if recent|length > 1 %}
+    <select class="history" aria-label="Recent chats" onchange="if (this.value) location.href = this.value">
+      <option value="">Recent chats…</option>
+      {% for s in recent %}<option value="?instance={{ selected.id }}&session={{ s.id }}">{{ s.title|truncatechars:48|default:"Untitled" }}</option>{% endfor %}
+    </select>
+    {% endif %}
+    <a class="btn ghost sm" href="?instance={{ selected.id }}&new=1">+ New chat</a>
+    {% endif %}
+  </div>
+
+  {% if not instances %}
+    <div class="card empty">
+      <h3>No RAG Instances available</h3>
+      <p>
+        {% if is_end_user %}You have not been given access to any Instance yet.<br>Ask the Instance owner to add you under "Who can chat with this Instance".
+        {% else %}Create an Instance, or ask its owner to grant you access.{% endif %}
+      </p>
+      {% if not is_end_user %}<a class="btn" href="{% url 'instance_create' %}">Create Instance</a>{% endif %}
+    </div>
+  {% elif not selected %}
+    <div class="card empty"><h3>Choose a RAG Instance</h3><p>Pick one above to start asking questions.</p></div>
+  {% else %}
+    <div class="card chat-card" id="chat" data-instance="{{ selected.id }}" data-session="{{ session.id|default:'' }}">
+      <div class="chat-log" id="chat-log" aria-live="polite">
+        <div class="chat-empty" id="chat-empty" {% if messages_data %}hidden{% endif %}>
+          <h3>Ask about “{{ selected.name }}”</h3>
+          <p class="muted">{% if selected.description %}{{ selected.description }}<br>{% endif %}{% if selected.ready_count %}Answers come from the {{ selected.ready_count }} processed document{{ selected.ready_count|pluralize }}, with sources.{% else %}No documents are ready yet, so answers will be limited until processing finishes.{% endif %}</p>
+        </div>
+      </div>
+      <form class="composer" id="composer">
+        {% csrf_token %}
+        <textarea id="question" rows="1" placeholder="Ask a question…  (Enter to send, Shift+Enter for a new line)" maxlength="4000" required></textarea>
+        <button class="btn" id="send" type="submit">Send</button>
+      </form>
+    </div>
+    {{ messages_data|json_script:"chat-initial" }}
+    <script src="{% static 'chat/markdown.js' %}?v={{ asset_version }}"></script>
+    <script src="{% static 'chat/chat.js' %}?v={{ asset_version }}"></script>
+  {% endif %}
+</div>
+{% endblock %}

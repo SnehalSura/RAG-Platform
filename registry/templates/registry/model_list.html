@@ -1,0 +1,54 @@
+{% extends "web/base.html" %}
+{% block title %}Models &amp; Endpoints · RAG Platform{% endblock %}
+{% block content %}
+<div class="head">
+  <div>
+    <h1>Models &amp; Endpoints</h1>
+    <p class="sub">Register the model services your RAG Instances can use.</p>
+  </div>
+  <a class="btn" href="{% url 'model_create' %}">+ Register model</a>
+</div>
+
+<div class="card flush">
+  {% if endpoints %}
+  <table>
+    <thead><tr><th>Model</th><th>Type</th><th>Endpoint</th><th>Status</th><th style="text-align:right">Actions</th></tr></thead>
+    <tbody>
+    {% for e in endpoints %}
+      <tr>
+        <td>
+          <div class="cell-title">{{ e.name }}</div>
+          <div class="cell-sub">{{ e.model_id|default:"no model ID" }}</div>
+        </td>
+        <td><span class="pill info">{{ e.get_model_type_display }}</span></td>
+        <td style="max-width:300px">
+          <div class="cell-sub" style="color:var(--text)">{{ e.endpoint_url }}</div>
+          <div class="chips" style="margin-top:4px">
+            {% if e.api_key %}<span class="pill">API key</span>{% endif %}
+            {% if e.certificates.all %}<span class="pill">{{ e.certificates.count }} certificate{{ e.certificates.count|pluralize }}</span>{% endif %}
+            {% if not e.verify_ssl %}<span class="pill warn">SSL verify off</span>{% endif %}
+          </div>
+        </td>
+        <td><span class="pill {% if e.is_active %}on{% else %}off{% endif %}"><span class="dot"></span>{% if e.is_active %}Active{% else %}Inactive{% endif %}</span></td>
+        <td>
+          <div class="row-actions" style="justify-content:flex-end">
+            <a class="btn sm ghost" href="{% url 'model_edit' e.pk %}">Edit</a>
+            <form method="post" action="{% url 'model_test' e.pk %}">{% csrf_token %}<button class="btn sm ghost" title="Check the endpoint is reachable">Test Connection</button></form>
+            <a class="btn sm ghost" href="{% url 'model_try' e.pk %}" title="Send a sample prompt to the model">Test Model</a>
+            <form method="post" action="{% url 'model_toggle' e.pk %}">{% csrf_token %}<button class="btn sm ghost">{% if e.is_active %}Disable{% else %}Enable{% endif %}</button></form>
+            <form method="post" action="{% url 'model_delete' e.pk %}" onsubmit="return confirm('Delete {{ e.name|escapejs }}?')">{% csrf_token %}<button class="btn sm ghost danger">Delete</button></form>
+          </div>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty">
+    <h3>No models registered yet</h3>
+    <p>Register an embedding, LLM, VLM or reranker endpoint to use it in RAG Instances.</p>
+    <a class="btn" href="{% url 'model_create' %}">+ Register model</a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

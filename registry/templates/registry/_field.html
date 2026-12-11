@@ -1,0 +1,10 @@
+<div class="field">
+  {% if inline %}
+    <label for="{{ field.id_for_label }}" style="display:flex;align-items:center;gap:8px;font-weight:600">{{ field }} {{ field.label }}</label>
+  {% else %}
+    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+    {{ field }}
+  {% endif %}
+  {% if field.help_text %}<span class="helptext">{{ field.help_text }}</span>{% endif %}
+  {% for error in field.errors %}<span class="error">{{ error }}</span>{% endfor %}
+</div>

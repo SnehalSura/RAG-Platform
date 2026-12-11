@@ -1,0 +1,104 @@
+{
+  "realm": "rag-platform",
+  "displayName": "RAG Platform",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "accessTokenLifespan": 900,
+  "roles": {
+    "realm": [
+      { "name": "admin", "description": "Full platform access" },
+      { "name": "developer", "description": "Developer / Data Scientist: RAG configuration and Instances" },
+      { "name": "end_user", "description": "RAG Chat only" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "rag-platform-api",
+      "name": "RAG Platform API",
+      "enabled": true,
+      "bearerOnly": true,
+      "publicClient": false,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false
+    },
+    {
+      "clientId": "rag-platform-web",
+      "name": "RAG Platform Web UI",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "dev-web-client-secret",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost:8000/*",
+        "http://localhost:8001/*"
+      ],
+      "webOrigins": [
+        "http://localhost:8000",
+        "http://localhost:8001"
+      ],
+      "attributes": {
+        "post.logout.redirect.uris": "http://localhost:8000/*##http://localhost:8001/*"
+      },
+      "defaultClientScopes": ["basic", "web-origins", "profile", "roles", "email"],
+      "protocolMappers": [
+        {
+          "name": "rag-platform-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "rag-platform-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "admin1",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "admin1@example.com",
+      "firstName": "Alice",
+      "lastName": "Admin",
+      "credentials": [{ "type": "password", "value": "admin123", "temporary": false }],
+      "realmRoles": ["admin"]
+    },
+    {
+      "username": "dev1",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "dev1@example.com",
+      "firstName": "Dan",
+      "lastName": "Developer",
+      "credentials": [{ "type": "password", "value": "dev123", "temporary": false }],
+      "realmRoles": ["developer"]
+    },
+    {
+      "username": "user1",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "user1@example.com",
+      "firstName": "Uma",
+      "lastName": "User",
+      "credentials": [{ "type": "password", "value": "user123", "temporary": false }],
+      "realmRoles": ["end_user"]
+    },
+    {
+      "username": "norole1",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "norole1@example.com",
+      "firstName": "Nora",
+      "lastName": "NoRole",
+      "credentials": [{ "type": "password", "value": "norole123", "temporary": false }]
+    }
+  ]
+}

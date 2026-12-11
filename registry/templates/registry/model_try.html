@@ -1,0 +1,95 @@
+{% extends "web/base.html" %}
+{% block title %}Test Model · RAG Platform{% endblock %}
+{% block content %}
+<div class="head">
+  <div>
+    <div class="crumbs"><a href="{% url 'model_list' %}">Models &amp; Endpoints</a> / Test Model</div>
+    <h1>Test {{ endpoint.name }}</h1>
+    <p class="sub">Send a real request to this model and inspect the response.</p>
+  </div>
+  <a class="btn ghost" href="{% url 'model_list' %}">Back to models</a>
+</div>
+
+<div class="card section">
+  <dl class="kv">
+    <dt>Type</dt><dd><span class="pill info">{{ endpoint.get_model_type_display }}</span></dd>
+    <dt>Model ID</dt><dd>{{ endpoint.model_id|default:"—" }}</dd>
+    <dt>Endpoint</dt><dd><code>{{ endpoint.endpoint_url }}</code></dd>
+    <dt>Status</dt><dd><span class="pill {% if endpoint.is_active %}on{% else %}off{% endif %}"><span class="dot"></span>{% if endpoint.is_active %}Active{% else %}Inactive{% endif %}</span>{% if not endpoint.is_active %} <span class="muted small">It can still be tested here.</span>{% endif %}</dd>
+  </dl>
+</div>
+
+{% if not supported %}
+  <div class="card empty">
+    <h3>Test Model isn't available for this type</h3>
+    <p>It sends a text prompt, so it works for LLM, VLM, Embedding and Reranker models only.<br>
+    Use <strong>Test Connection</strong> on the models list to check that the endpoint is reachable.</p>
+  </div>
+{% else %}
+  <form method="post" enctype="multipart/form-data" class="stack" novalidate>
+    {% csrf_token %}
+    <div class="card section">
+      <h2>Request</h2>
+      <p class="muted small" style="margin-bottom:14px">
+        {% if endpoint.model_type == 'embedding' %}The text is sent to <code>/embeddings</code>.
+        {% elif endpoint.model_type == 'reranker' %}The prompt is the query, ranked against the documents via <code>/rerank</code>.
+        {% elif accepts_image %}The prompt and the optional image are sent as one user message to <code>/chat/completions</code> (max 256 tokens).
+        {% else %}The prompt is sent as a user message to <code>/chat/completions</code> (max 256 tokens).{% endif %}
+      </p>
+
+      {% include "registry/_field.html" with field=form.prompt %}
+
+      {% if accepts_image %}
+      <div class="field">
+        <label for="{{ form.image.id_for_label }}">Image <span class="muted" style="font-weight:400">(optional)</span></label>
+        <div class="dropzone">
+          {{ form.image }}
+          <span class="helptext">{{ form.image.help_text }}</span>
+          <img id="image-preview" class="preview-img" alt="Selected image preview" hidden>
+        </div>
+        {% for error in form.image.errors %}<span class="error">{{ error }}</span>{% endfor %}
+        <span class="helptext">Tip: use a prompt such as "Describe this image" to check that the model really sees it.</span>
+      </div>
+      {% endif %}
+
+      {% if endpoint.model_type == 'reranker' %}{% include "registry/_field.html" with field=form.documents %}{% endif %}
+      <button class="btn" type="submit">Send request</button>
+    </div>
+  </form>
+
+  {% if result %}
+  <div class="card section">
+    <div class="card-head">
+      <h2>Response</h2>
+      <span class="pill {% if result.ok %}on{% else %}bad{% endif %}"><span class="dot"></span>{% if result.ok %}Success{% else %}Failed{% endif %}</span>
+    </div>
+    <p class="muted small">
+      {% if result.status %}HTTP {{ result.status }}{% endif %}
+      {% if result.latency_ms is not None %} · {{ result.latency_ms }} ms{% endif %}
+      {% if result.usage %} · {{ result.usage.total_tokens|default:result.usage.prompt_tokens|default:"?" }} tokens{% endif %}
+    </p>
+    {% if preview %}<img class="preview-img" src="{{ preview }}" alt="Image sent with the prompt">{% endif %}
+    {% if result.ok %}
+      <pre class="output">{{ result.output }}</pre>
+      <details><summary>Raw response</summary><pre class="output">{{ result.raw }}</pre></details>
+    {% else %}
+      <pre class="output err">{{ result.error }}</pre>
+    {% endif %}
+  </div>
+  {% endif %}
+{% endif %}
+
+<script>
+  (function () {
+    var input = document.querySelector('input[type=file][name=image]');
+    var preview = document.getElementById('image-preview');
+    if (!input || !preview) return;
+    input.addEventListener('change', function () {
+      var file = input.files && input.files[0];
+      if (!file) { preview.hidden = true; return; }
+      preview.src = URL.createObjectURL(file);
+      preview.hidden = false;
+    });
+  })();
+</script>
+{% endblock %}

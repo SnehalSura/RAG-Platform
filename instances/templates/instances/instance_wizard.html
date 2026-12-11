@@ -1,0 +1,83 @@
+{% extends "web/base.html" %}
+{% load static %}
+{% block title %}{% if instance %}Edit{% else %}Create{% endif %} Instance · RAG Platform{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'instances/wizard.css' %}?v={{ asset_version }}">{% endblock %}
+{% block content %}
+<div class="head">
+  <div>
+    <div class="crumbs"><a href="{% url 'instance_list' %}">Instances</a> / {% if instance %}Edit{% else %}New{% endif %}</div>
+    <h1>{% if instance %}Edit {{ instance.name }}{% else %}Create Instance{% endif %}</h1>
+    <p class="sub">An Instance is an isolated RAG workspace with its own file types, approaches and documents.</p>
+  </div>
+  <a class="btn ghost" href="{% if instance %}{% url 'instance_detail' instance.pk %}{% else %}{% url 'instance_list' %}{% endif %}">Cancel</a>
+</div>
+
+<div id="banner" class="flash error" hidden></div>
+
+<ol class="steps">
+  <li><button type="button" data-goto="1">1. File types</button></li>
+  <li><button type="button" data-goto="2">2. RAG approach</button></li>
+  <li><button type="button" data-goto="3">3. Database</button></li>
+  <li><button type="button" data-goto="4">4. Save</button></li>
+</ol>
+
+<form id="wizard" class="stack" novalidate>
+  {% csrf_token %}
+
+  <section class="card section step" data-step="1">
+    <h2>Step 1 — Select file types</h2>
+    <p class="muted">Choose the kinds of file this Instance will accept. Only file types that have at least one usable RAG approach are listed.</p>
+    <div id="filetype-list"></div>
+    <p id="no-catalog" class="muted" hidden>No file types are available yet. An Admin needs to register models (Models &amp; Endpoints) and enable approaches (RAG Catalog). You can still create a database-only Instance in step 3.</p>
+  </section>
+
+  <section class="card section step" data-step="2" hidden>
+    <h2>Step 2 — Configure the RAG approach per file type</h2>
+    <p class="muted">Each file type can use a different approach. Only the options that apply to your choice are shown.</p>
+    <div id="panels"></div>
+    <p id="no-panels" class="muted" hidden>No file types selected. Go back to step 1, or continue to enable a database.</p>
+  </section>
+
+  <section class="card section step" data-step="3" hidden>
+    <h2>Step 3 — Database Configuration</h2>
+    <div class="wf"><label class="inline"><input type="checkbox" id="db-enabled"> Database Configuration</label>
+      <span class="helptext">Lets the DB Agent answer questions from a database through Trino.</span></div>
+    <div id="db-fields" hidden>
+      <div class="grid2">
+        <div class="wf"><label for="db-host">Trino Host</label><input type="text" id="db-host" autocomplete="off"><div class="ferr" data-err="database.host"></div></div>
+        <div class="wf"><label for="db-port">Trino Port</label><input type="number" id="db-port" min="1" max="65535" value="8080"><div class="ferr" data-err="database.port"></div></div>
+        <div class="wf"><label for="db-catalog">Catalog</label><input type="text" id="db-catalog" autocomplete="off"><div class="ferr" data-err="database.catalog"></div></div>
+        <div class="wf"><label for="db-schema">Schema</label><input type="text" id="db-schema" autocomplete="off"><div class="ferr" data-err="database.schema"></div></div>
+        <div class="wf"><label for="db-username">Username</label><input type="text" id="db-username" autocomplete="off"><div class="ferr" data-err="database.username"></div></div>
+        <div class="wf"><label for="db-password">Password</label><input type="password" id="db-password" autocomplete="new-password"><div class="ferr" data-err="database.password"></div></div>
+      </div>
+      <div class="wf"><label class="inline"><input type="checkbox" id="db-https"> Use HTTPS</label>
+        <span class="helptext">Trino requires HTTPS when a password is used.</span></div>
+      <button type="button" class="btn ghost" id="db-test">Test connection</button>
+      <span id="db-result" class="muted"></span>
+    </div>
+  </section>
+
+  <section class="card section step" data-step="4" hidden>
+    <h2>Step 4 — Save Instance configuration</h2>
+    <div class="wf"><label for="f-name">Instance name</label><input type="text" id="f-name" maxlength="120"><div class="ferr" data-err="name"></div></div>
+    <div class="wf"><label for="f-description">Description</label><textarea id="f-description" rows="3"></textarea><div class="ferr" data-err="description"></div></div>
+    <div class="wf"><label for="f-llm">Answer LLM</label><select id="f-llm"></select>
+      <span class="helptext">Admin-registered LLM that writes the final answers.</span><div class="ferr" data-err="llm"></div></div>
+    <div class="ferr" data-err="file_types"></div>
+    <h3>Summary</h3>
+    <ul id="summary" class="summary"></ul>
+  </section>
+
+  <div class="wizard-nav">
+    <button type="button" class="btn ghost" id="btn-back">Back</button>
+    <button type="button" class="btn" id="btn-next">Next</button>
+    <button type="submit" class="btn" id="btn-save" hidden>Save Instance</button>
+  </div>
+</form>
+
+{{ catalog|json_script:"catalog-data" }}
+{{ llms|json_script:"llm-data" }}
+{{ initial|json_script:"initial-data" }}
+<script src="{% static 'instances/wizard.js' %}?v={{ asset_version }}"></script>
+{% endblock %}

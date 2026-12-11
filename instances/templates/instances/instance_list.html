@@ -1,0 +1,45 @@
+{% extends "web/base.html" %}
+{% load accounts_extras %}
+{% block title %}Instances · RAG Platform{% endblock %}
+{% block content %}
+<div class="head">
+  <div>
+    <h1>RAG Instances</h1>
+    <p class="sub">{% if is_admin %}Every Instance on the platform.{% else %}The Instances you own.{% endif %}</p>
+  </div>
+  <a class="btn" href="{% url 'instance_create' %}">+ Create Instance</a>
+</div>
+
+<div class="card flush">
+  {% if instances %}
+  <table>
+    <thead><tr><th>Instance</th>{% if is_admin %}<th>Owner</th>{% endif %}<th>File types</th><th>LLM</th><th>Database</th><th style="text-align:right">Actions</th></tr></thead>
+    <tbody>
+    {% for i in instances %}
+      <tr>
+        <td>
+          <a class="cell-title" href="{% url 'instance_detail' i.pk %}">{{ i.name }}</a>
+          <div class="cell-sub">{{ i.description|truncatechars:70|default:"No description" }}</div>
+        </td>
+        {% if is_admin %}<td>{{ i.owner|display_name }}</td>{% endif %}
+        <td><div class="chips">{% for c in i.file_type_configs.all %}<span class="pill info">{{ c.file_type }}</span>{% empty %}<span class="muted">none</span>{% endfor %}</div></td>
+        <td>{{ i.llm.name }}</td>
+        <td>{% if i.has_database %}<span class="pill on"><span class="dot"></span>Trino</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+        <td><div class="row-actions" style="justify-content:flex-end">
+          <a class="btn sm ghost" href="{% url 'instance_detail' i.pk %}">Open</a>
+          <a class="btn sm ghost" href="{% url 'instance_edit' i.pk %}">Edit</a>
+          <form method="post" action="{% url 'instance_delete' i.pk %}" onsubmit="return confirm('Delete {{ i.name|escapejs }}? This cannot be undone.')">{% csrf_token %}<button class="btn sm ghost danger">Delete</button></form>
+        </div></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty">
+    <h3>No Instances yet</h3>
+    <p>An Instance is an isolated workspace: choose file types, a RAG approach for each, then upload documents.</p>
+    <a class="btn" href="{% url 'instance_create' %}">+ Create Instance</a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

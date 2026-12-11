@@ -1,0 +1,104 @@
+{% extends "web/base.html" %}
+{% block title %}{{ run.name }} · Evaluation{% endblock %}
+{% block content %}
+{% include "evaluation/_style.html" %}
+<div class="head">
+  <div>
+    <p class="muted small"><a href="{% url 'evaluation_home' %}">Evaluation</a> / Run</p>
+    <h1>{{ run.name }}</h1>
+    <p class="sub">{{ run.dataset.name }} on <strong>{{ run.instance_name }}</strong> · {{ run.created_at|date:"d M Y, H:i" }}{% if run.note %} · {{ run.note }}{% endif %}</p>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center">
+    <span class="pill {% if run.status == 'completed' %}on{% elif run.status == 'failed' %}bad{% else %}info{% endif %}" id="run-status">{{ run.get_status_display }}</span>
+    {% if run.status == 'completed' %}<a class="btn secondary" href="{% url 'evaluation_run_csv' run.pk %}">Download CSV</a>{% endif %}
+  </div>
+</div>
+
+{% if active %}
+<div class="card section" id="progress-card">
+  <h2>Running…</h2>
+  <p class="muted small" id="progress-stage">Starting</p>
+  <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ run.progress }}"><span id="progress-bar" style="width:{{ run.progress }}%"></span></div>
+  <p class="muted small" style="margin-top:8px">Questions are answered first, then scored by the judge model. This page updates itself.</p>
+</div>
+{% endif %}
+
+{% if run.status == 'failed' %}
+<div class="card section"><h2>The run failed</h2><p class="error" style="margin-top:8px">{{ run.error }}</p></div>
+{% endif %}
+
+{% if run.status == 'completed' %}
+<div class="metric-grid">
+  {% for c in cards %}
+  <div class="metric-card" title="{{ c.metric.description }}">
+    <div class="label">{{ c.metric.label }}</div>
+    <div class="value {{ c.cls }}">{% if c.mean is None %}n/a{% else %}{{ c.mean|floatformat:2 }}{% endif %}</div>
+    <div class="muted small">{% if c.error %}<span class="error">Judge error: {{ c.error }}</span>{% else %}over {{ c.count }} of {{ summary.samples }} samples{% endif %}</div>
+    {% if c.mean is not None %}<div class="bar"><span style="width:{% widthratio c.mean 1 100 %}%"></span></div>{% endif %}
+  </div>
+  {% endfor %}
+  <div class="metric-card"><div class="label">Answered</div><div class="value {% if summary.answered_rate is None %}na{% elif summary.answered_rate >= 0.8 %}good{% elif summary.answered_rate >= 0.5 %}mid{% else %}low{% endif %}">{% if summary.answered_rate is None %}n/a{% else %}{% widthratio summary.answered_rate 1 100 %}%{% endif %}</div><div class="muted small">questions with an answer found</div></div>
+  <div class="metric-card"><div class="label">Avg latency</div><div class="value">{% if summary.avg_latency_ms is None %}n/a{% else %}{{ summary.avg_latency_ms }}<span class="muted small"> ms</span>{% endif %}</div><div class="muted small">retrieval + answer per question</div></div>
+</div>
+{% if summary.failed_samples %}<p class="error">{{ summary.failed_samples }} question(s) failed to run and are excluded from the averages; see the details below.</p>{% endif %}
+{% endif %}
+
+<div class="card section">
+  <h2>Configuration used</h2>
+  <p class="muted small">Judge: {{ run.judge_llm.name|default:"none needed" }}{% if run.judge_embedding %} · embeddings: {{ run.judge_embedding.name }}{% endif %}</p>
+  <div class="table-wrap" style="margin-top:10px"><table>
+    <thead><tr><th>Part</th><th>Approach</th><th>Chunking</th><th>Retrieval</th><th>Top K</th><th>Min score</th><th>Models</th></tr></thead>
+    <tbody>{% for line in config %}<tr><td>{{ line.file_type }}</td><td>{{ line.approach }}</td><td>{{ line.chunking|default:"—" }}</td><td>{{ line.retrieval|default:"—" }}</td><td>{{ line.top_k|default:"—" }}</td><td>{{ line.min_score|default_if_none:"—" }}</td><td class="small">{{ line.models|default:"—" }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+
+{% if results %}
+<div class="card section">
+  <h2>Questions ({{ results|length }})</h2>
+  {% for item in results %}
+  <details class="sample">
+    <summary>
+      <span class="q">{{ item.r.question }}</span>
+      {% if item.r.error %}<span class="pill bad">failed</span>{% else %}
+        {% if item.r.unanswerable %}<span class="pill">unanswerable</span>{% endif %}{% if not item.r.found %}<span class="pill warn">not found</span>{% endif %}
+        {% for s in item.scores %}<span class="score {{ s.cls }}" title="{{ s.key }}">{% if s.value is None %}–{% else %}{{ s.value|floatformat:2 }}{% endif %}</span>{% endfor %}
+      {% endif %}
+    </summary>
+    <div style="margin-top:12px">
+      {% if item.r.error %}<p class="error">{{ item.r.error }}</p>{% endif %}
+      <div class="two-col">
+        <div><strong>Answer</strong><div class="ctx">{{ item.r.answer|default:"(none)" }}</div></div>
+        <div><strong>Reference answer</strong><div class="ctx">{{ item.r.reference_answer|default:"(none given)" }}</div></div>
+      </div>
+      <p class="small" style="margin-top:8px"><strong>Scores:</strong>
+        {% for s in item.scores %}{{ s.key }} {% if s.value is None %}n/a{% else %}{{ s.value|floatformat:2 }}{% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}
+        · {{ item.r.latency_ms }} ms</p>
+      <p class="small"><strong>Retrieved documents:</strong> {% for d in item.r.retrieved_documents %}<span class="pill">{{ d }}</span> {% empty %}none{% endfor %}
+        {% if item.r.reference_documents %}<br><strong>Expected:</strong> {% for d in item.r.reference_documents %}<span class="pill info">{{ d }}</span> {% endfor %}{% endif %}</p>
+      {% if item.r.contexts %}<details><summary class="small" style="cursor:pointer">Retrieved context ({{ item.r.contexts|length }})</summary>
+        {% for c in item.r.contexts %}<div class="ctx">{{ c }}</div>{% endfor %}</details>{% endif %}
+    </div>
+  </details>
+  {% endfor %}
+</div>
+{% endif %}
+
+<form method="post" onsubmit="return confirm('Delete this run?')">{% csrf_token %}<button class="btn danger" type="submit" name="action" value="delete">Delete run</button></form>
+
+{% if active %}
+<script>
+(function () {
+  var url = "{% url 'evaluation_run_status' run.pk %}";
+  var stages = { answering: 'Asking the Instance each question', scoring: 'Scoring with the judge model' };
+  function poll() {
+    fetch(url, { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (s) {
+      document.getElementById('progress-bar').style.width = s.progress + '%';
+      document.getElementById('progress-stage').textContent = (stages[s.stage] || 'Working') + ' (' + s.progress + '%)';
+      if (s.status === 'completed' || s.status === 'failed') location.reload(); else setTimeout(poll, 3000);
+    }).catch(function () { setTimeout(poll, 6000); });
+  }
+  setTimeout(poll, 2000);
+})();
+</script>
+{% endif %}
+{% endblock %}

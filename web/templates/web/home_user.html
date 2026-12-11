@@ -1,0 +1,55 @@
+{% extends "web/base.html" %}
+{% block title %}Home · RAG Platform{% endblock %}
+{% block content %}
+<div class="head">
+  <div>
+    <h1>Welcome{% if request.user.first_name %}, {{ request.user.first_name }}{% endif %}</h1>
+    <p class="sub">Ask questions about the documents you have been given access to.</p>
+  </div>
+  {% if instances %}<a class="btn" href="{% url 'chat' %}">Open RAG Chat</a>{% endif %}
+</div>
+
+<div class="card section">
+  <h2>Your Instances <span class="muted" style="font-weight:400">({{ instances|length }})</span></h2>
+  {% if instances %}
+  <div class="home-grid">
+    {% for i in instances %}
+    <a class="home-card" href="{% url 'chat' %}?instance={{ i.id }}">
+      <div class="cell-title">{{ i.name }}</div>
+      <div class="cell-sub">{{ i.description|default:"No description."|truncatechars:110 }}</div>
+      <div class="chips" style="margin-top:10px">
+        {% for t in i.file_types %}<span class="pill info">{{ t }}</span>{% endfor %}
+        {% if i.has_database %}<span class="pill on">Database</span>{% endif %}
+      </div>
+      <div class="muted small" style="margin-top:10px">{{ i.ready_count }} of {{ i.document_count }} documents ready</div>
+      <span class="home-go">Start chat &rarr;</span>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="muted" style="margin-top:10px">No Instances have been shared with you yet. Ask a Developer or Admin to give you access, and it will appear here.</p>
+  {% endif %}
+</div>
+
+{% if sessions %}
+<div class="card section">
+  <h2>Recent conversations</h2>
+  <div class="table-wrap" style="margin-top:12px"><table><tbody>
+    {% for s in sessions %}
+    <tr>
+      <td><a class="cell-title" href="{% url 'chat' %}?instance={{ s.instance_id }}&session={{ s.pk }}">{{ s.title|default:"Untitled chat"|truncatechars:80 }}</a></td>
+      <td class="cell-sub">{{ s.instance.name }}</td>
+      <td class="cell-sub">{{ s.updated_at|date:"d M Y, H:i" }}</td>
+    </tr>
+    {% endfor %}
+  </tbody></table></div>
+</div>
+{% endif %}
+
+<style>
+  .home-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; margin-top: 14px; }
+  .home-card { position: relative; display: block; padding: 16px 18px 40px; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); color: inherit; text-decoration: none; }
+  .home-card:hover { border-color: var(--accent); box-shadow: var(--shadow); }
+  .home-go { position: absolute; left: 18px; bottom: 14px; color: var(--accent); font-weight: 600; font-size: .9rem; }
+</style>
+{% endblock %}

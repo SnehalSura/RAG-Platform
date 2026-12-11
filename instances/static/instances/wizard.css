@@ -1,0 +1,34 @@
+/* Instance wizard: stepper, per-file-type panels, field rows. Builds on web/app.css tokens. */
+.steps { list-style: none; display: flex; gap: 0; padding: 0; margin: 0 0 22px; counter-reset: step; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+.steps li { flex: 1; counter-increment: step; }
+.steps li + li { border-left: 1px solid var(--border); }
+.steps button {
+  width: 100%; display: flex; align-items: center; gap: 10px; background: none; border: 0; padding: 14px 16px; cursor: pointer;
+  font: inherit; font-weight: 600; color: var(--muted); text-align: left;
+}
+.steps button::before {
+  content: counter(step); width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; flex: none;
+  background: var(--panel-2); border: 1px solid var(--border); font-size: .8rem;
+}
+.steps button.active { color: var(--text); background: var(--accent-soft); }
+.steps button.active::before { background: var(--accent); border-color: var(--accent); color: #fff; }
+@media (max-width: 700px) { .steps { flex-direction: column; } .steps li + li { border-left: 0; border-top: 1px solid var(--border); } }
+
+.wf { margin-bottom: 16px; }
+.wf label.inline { display: flex; align-items: center; gap: 9px; margin-bottom: 0; }
+.wf input[type=checkbox] { flex: none; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; }
+@media (max-width: 700px) { .grid2 { grid-template-columns: 1fr; } }
+
+.ft-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); margin-bottom: 8px; background: var(--panel); }
+.ft-row:hover { border-color: var(--accent); background: var(--accent-soft); }
+.ft-row label { font-weight: 600; cursor: pointer; margin: 0; flex: 1; font-size: .95rem; }
+.ft-row .muted { font-size: .82rem; }
+
+.panel { border-left: 4px solid var(--accent); }
+.panel h2 { margin-bottom: 12px; }
+.panel h3 { margin: 0 0 10px; font-size: .78rem; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
+.panel .sub { border-top: 1px solid var(--border); margin-top: 18px; padding-top: 16px; }
+.wizard-nav { display: flex; gap: 10px; margin-top: 8px; justify-content: flex-end; }
+.wizard-nav #btn-back { margin-right: auto; }
+.summary { padding-left: 20px; line-height: 1.9; }

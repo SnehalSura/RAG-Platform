@@ -1,0 +1,9 @@
+{% extends "web/base.html" %}
+{% block title %}No access · RAG Platform{% endblock %}
+{% block content %}
+<div class="card empty" style="margin-top:40px">
+  <h3>No platform role assigned</h3>
+  <p>Your account is signed in but has no RAG Platform role (admin, developer or end_user).<br>
+  Ask an administrator to assign one in Keycloak, then sign in again.</p>
+</div>
+{% endblock %}

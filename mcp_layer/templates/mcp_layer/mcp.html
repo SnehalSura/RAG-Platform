@@ -1,0 +1,100 @@
+{% extends "web/base.html" %}
+{% block title %}MCP access · RAG Platform{% endblock %}
+{% block content %}
+<div class="head">
+  <div>
+    <h1>MCP access</h1>
+    <p class="sub">Connect an MCP client or agent to the RAG Platform. Every tool calls the platform's REST API as the signed-in user, so roles and Instance access apply exactly as in the app.</p>
+  </div>
+</div>
+
+<div class="card section">
+  <h2>1. Endpoint</h2>
+  <p class="muted small">Streamable HTTP transport (JSON-RPC 2.0 over POST). Protocol versions: {{ versions }}.</p>
+  <div class="copy-row" style="margin-top:14px">
+    <code id="mcp-endpoint">{{ endpoint }}</code>
+    <button type="button" class="btn secondary sm" data-copy="mcp-endpoint">Copy</button>
+    <button type="button" class="btn secondary sm" id="mcp-test">Test connection</button>
+  </div>
+  <div id="mcp-test-result" class="muted small" style="margin-top:10px" aria-live="polite"></div>
+</div>
+
+<div class="card section">
+  <h2>2. Authentication</h2>
+  <p class="muted small">Send a Keycloak access token of this platform with every request: <code>Authorization: Bearer &lt;access token&gt;</code>. Tokens are issued by Keycloak's token endpoint:</p>
+  <div class="copy-row" style="margin-top:10px"><code id="mcp-token-url">{{ token_url }}</code>
+    <button type="button" class="btn secondary sm" data-copy="mcp-token-url">Copy</button></div>
+  <p class="muted small" style="margin-top:10px">The token identifies you, so the client sees only what you may see: End Users reach their authorised Instances, Developers their own, Admins everything. Ask your administrator how clients obtain tokens in your setup.</p>
+</div>
+
+<div class="card section">
+  <h2>3. Client configuration</h2>
+  <p class="muted small">Paste into an MCP client that supports remote HTTP servers (replace the token placeholder):</p>
+  <pre class="output" id="mcp-config">{{ client_config }}</pre>
+  <button type="button" class="btn secondary sm" data-copy="mcp-config" style="margin-top:8px">Copy</button>
+  <p class="muted small" style="margin-top:16px">Or try it from a terminal:</p>
+  <pre class="output" id="mcp-curl">{{ curl_example }}</pre>
+  <button type="button" class="btn secondary sm" data-copy="mcp-curl" style="margin-top:8px">Copy</button>
+</div>
+
+<div class="card section">
+  <h2>4. Tools <span class="muted" style="font-weight:400">({{ tool_count }})</span></h2>
+  <p class="muted small">The <em>Who</em> column is enforced by the API behind each tool. A tool the caller may not use returns that API's error.</p>
+  {% for group in groups %}
+    <h3 style="margin-top:20px">{{ group.name }}</h3>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th style="width:190px">Tool</th><th>What it does</th><th style="width:150px">Inputs</th><th style="width:130px">Who</th></tr></thead>
+      <tbody>
+      {% for tool in group.tools %}
+        <tr>
+          <td><code>{{ tool.name }}</code></td>
+          <td>{{ tool.description }}</td>
+          <td class="small">{% for name, kind, required, text in tool.inputs %}<div title="{{ text }}"><code>{{ name }}</code>{% if required %}<span class="muted">*</span>{% endif %}</div>{% empty %}<span class="muted">none</span>{% endfor %}</td>
+          <td><span class="pill {% if tool.access == 'Everyone' %}on{% else %}info{% endif %}">{{ tool.access }}</span></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  {% endfor %}
+  <p class="muted small" style="margin-top:12px">* required. Hover an input for its description.</p>
+</div>
+
+<style>
+  .copy-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .copy-row code { flex: 1 1 320px; min-width: 0; padding: 9px 12px; background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--radius-sm); word-break: break-all; }
+</style>
+<script>
+(function () {
+  function cookie(name) {
+    var match = document.cookie.match('(?:^|; )' + name + '=([^;]*)');
+    return match ? decodeURIComponent(match[1]) : '';
+  }
+  document.querySelectorAll('[data-copy]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      var text = document.getElementById(button.dataset.copy).textContent;
+      var done = function () { var old = button.textContent; button.textContent = 'Copied'; setTimeout(function () { button.textContent = old; }, 1400); };
+      if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, function () {});
+    });
+  });
+  var out = document.getElementById('mcp-test-result');
+  document.getElementById('mcp-test').addEventListener('click', function () {
+    out.textContent = 'Testing…';
+    var headers = { 'Content-Type': 'application/json', 'X-CSRFToken': cookie('csrftoken') };
+    function rpc(id, method, params) {
+      return fetch('/mcp/', { method: 'POST', credentials: 'same-origin', headers: headers,
+        body: JSON.stringify({ jsonrpc: '2.0', id: id, method: method, params: params || {} }) })
+        .then(function (r) { return r.json().then(function (body) { return { ok: r.ok, body: body }; }); });
+    }
+    rpc(1, 'initialize', { protocolVersion: '2025-06-18', capabilities: {} })
+      .then(function (a) {
+        if (!a.ok || !a.body.result) throw new Error((a.body && (a.body.detail || (a.body.error && a.body.error.message))) || 'unexpected answer');
+        return rpc(2, 'tools/list').then(function (b) { return { info: a.body.result, tools: b.body.result.tools.length }; });
+      })
+      .then(function (r) { out.textContent = 'Connected: ' + r.info.serverInfo.name + ' ' + r.info.serverInfo.version + ', protocol ' + r.info.protocolVersion + ', ' + r.tools + ' tools.'; out.style.color = 'var(--success)'; })
+      .catch(function (e) { out.textContent = 'Failed: ' + e.message; out.style.color = 'var(--danger)'; });
+  });
+})();
+</script>
+{% endblock %}

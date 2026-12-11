@@ -1,0 +1,72 @@
+{% extends "web/base.html" %}
+{% block title %}{% if endpoint %}Edit{% else %}Register{% endif %} model · RAG Platform{% endblock %}
+{% block content %}
+<div class="head">
+  <div>
+    <div class="crumbs"><a href="{% url 'model_list' %}">Models &amp; Endpoints</a> / {% if endpoint %}Edit{% else %}Register{% endif %}</div>
+    <h1>{% if endpoint %}Edit {{ endpoint.name }}{% else %}Register model{% endif %}</h1>
+  </div>
+</div>
+
+<form method="post" enctype="multipart/form-data" class="stack" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="flash error">{{ form.non_field_errors }}</div>{% endif %}
+
+  <div class="card section">
+    <h2>1. Model</h2>
+    <p class="muted small">What the model is and where it runs.</p>
+    <div class="form-grid" style="margin-top:14px">
+      {% include "registry/_field.html" with field=form.name %}
+      {% include "registry/_field.html" with field=form.model_type %}
+      {% include "registry/_field.html" with field=form.provider %}
+      {% include "registry/_field.html" with field=form.model_id %}
+    </div>
+    {% include "registry/_field.html" with field=form.endpoint_url %}
+  </div>
+
+  <div class="card section">
+    <h2>2. Authentication</h2>
+    <p class="muted small">Optional. The key is stored encrypted and never shown again.</p>
+    <div style="margin-top:14px">
+      {% include "registry/_field.html" with field=form.api_key %}
+      {% if endpoint and endpoint.api_key %}
+        <p class="pill on" style="margin-bottom:12px"><span class="dot"></span>An API key is currently stored</p>
+        {% include "registry/_field.html" with field=form.clear_api_key inline=True %}
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card section">
+    <h2>3. SSL / TLS certificates <span class="muted" style="font-weight:400">(optional)</span></h2>
+    <p class="muted small">Only needed when the endpoint uses HTTPS with a private certificate authority, or requires mutual TLS. Certificates are stored encrypted.</p>
+    <div style="margin-top:14px">{% include "registry/_field.html" with field=form.verify_ssl inline=True %}</div>
+
+    {% if endpoint and form.remove_certificates.field.queryset %}
+      <div class="cert-slot">
+        <h4>Attached certificates</h4>
+        {% include "registry/_field.html" with field=form.remove_certificates %}
+      </div>
+    {% endif %}
+
+    {% include "registry/_cert_slot.html" with title="Custom CA certificate" hint="Use when the endpoint's certificate is signed by your own or a corporate CA. It is trusted for this model only. You can paste a bundle with several certificates." pem=form.ca_pem file=form.ca_file extensions=".pem, .crt, .cer" %}
+
+    <h3 style="margin-top:22px">Mutual TLS (client certificate)</h3>
+    <p class="muted small">Use when the endpoint requires clients to present a certificate. Provide both the certificate and its private key (unencrypted PEM).</p>
+    {% include "registry/_cert_slot.html" with title="Client certificate" hint="Public certificate sent to the endpoint." pem=form.client_cert_pem file=form.client_cert_file extensions=".pem, .crt, .cer" %}
+    {% include "registry/_cert_slot.html" with title="Client private key" hint="Matching private key. Replaces the stored one if you upload a new pair." pem=form.client_key_pem file=form.client_key_file extensions=".pem, .key" %}
+  </div>
+
+  <div class="card section">
+    <h2>4. Advanced</h2>
+    <div style="margin-top:14px">
+      {% include "registry/_field.html" with field=form.config %}
+      {% include "registry/_field.html" with field=form.is_active inline=True %}
+    </div>
+  </div>
+
+  <div class="form-actions">
+    <button class="btn" type="submit">Save model</button>
+    <a class="btn ghost" href="{% url 'model_list' %}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

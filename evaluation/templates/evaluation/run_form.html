@@ -1,0 +1,66 @@
+{% extends "web/base.html" %}
+{% block title %}Run evaluation · RAG Platform{% endblock %}
+{% block content %}
+{% include "evaluation/_style.html" %}
+<div class="head">
+  <div>
+    <p class="muted small"><a href="{% url 'evaluation_home' %}">Evaluation</a> / <a href="{% url 'evaluation_dataset_page' dataset.pk %}">{{ dataset.name }}</a> / Run</p>
+    <h1>Run evaluation</h1>
+    <p class="sub">Each of the {{ total }} questions goes through the Instance's real pipeline (retrieval, reranking, answer). The metrics then score the results.</p>
+  </div>
+</div>
+
+<form method="post">
+  {% csrf_token %}
+  <div class="card section">
+    <h2>1. What to evaluate</h2>
+    <div class="two-col" style="margin-top:12px">
+      <div class="field"><label for="r-i">Instance</label>
+        <select id="r-i" name="instance" required>
+          <option value="">Choose an Instance…</option>
+          {% for i in instances %}<option value="{{ i.pk }}" {% if form.instance == i.pk|stringformat:"s" %}selected{% endif %}>{{ i.name }}</option>{% endfor %}
+        </select>
+        <span class="helptext">Change the Instance's approach, chunking or models and run again to compare.</span></div>
+      <div class="field"><label for="r-n">Run name <span class="muted">(optional)</span></label><input type="text" id="r-n" name="name" value="{{ form.name }}" placeholder="e.g. ColPali, top-k 8"></div>
+    </div>
+    <div class="field"><label for="r-note">Note <span class="muted">(optional)</span></label><input type="text" id="r-note" name="note" value="{{ form.note }}"></div>
+  </div>
+
+  <div class="card section">
+    <h2>2. Metrics</h2>
+    <p class="muted small">{{ with_reference }} of {{ total }} samples have a reference answer; {{ with_documents }} list expected documents. Metrics that need something a sample lacks skip that sample.</p>
+    <div style="margin-top:8px">
+    {% for item in metric_list %}
+      <label class="check-row" for="m-{{ item.metric.key }}">
+        <input type="checkbox" id="m-{{ item.metric.key }}" name="metrics" value="{{ item.metric.key }}" {% if item.checked %}checked{% endif %}>
+        <span><strong>{{ item.metric.label }}</strong>
+          {% if item.metric.kind == 'retrieval' %}<span class="pill">no model needed</span>{% else %}<span class="pill info">Ragas</span>{% endif %}
+          {% if item.metric.needs_reference %}<span class="pill warn">needs reference answers</span>{% endif %}
+          {% if item.metric.needs_documents %}<span class="pill warn">needs expected documents</span>{% endif %}
+          <span class="muted small" style="display:block">{{ item.metric.description }}</span></span>
+      </label>
+    {% endfor %}
+    </div>
+  </div>
+
+  <div class="card section">
+    <h2>3. Judge models</h2>
+    <p class="muted small">The Ragas metrics are scored by a language model. Use a strong one: a weak judge gives unreliable numbers.</p>
+    <div class="two-col" style="margin-top:12px">
+      <div class="field"><label for="r-l">Judge language model</label>
+        <select id="r-l" name="judge_llm">
+          <option value="">The Instance's answer model</option>
+          {% for m in llms %}<option value="{{ m.pk }}" {% if form.judge_llm == m.pk|stringformat:"s" %}selected{% endif %}>{{ m.name }}</option>{% endfor %}
+        </select></div>
+      <div class="field"><label for="r-e">Embedding model</label>
+        <select id="r-e" name="judge_embedding">
+          <option value="">First registered embedding model</option>
+          {% for m in embeddings %}<option value="{{ m.pk }}" {% if form.judge_embedding == m.pk|stringformat:"s" %}selected{% endif %}>{{ m.name }}</option>{% endfor %}
+        </select>
+        <span class="helptext">Used by answer relevancy and answer similarity.</span></div>
+    </div>
+  </div>
+  <button class="btn" type="submit">Start evaluation</button>
+  <a class="btn secondary" href="{% url 'evaluation_dataset_page' dataset.pk %}">Cancel</a>
+</form>
+{% endblock %}

@@ -1,0 +1,13 @@
+{% extends "web/base.html" %}
+{% block title %}Sign in · RAG Platform{% endblock %}
+{% block body %}
+<div class="auth-wrap">
+  <div class="auth-card">
+    <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5-9 5-9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg></div>
+    <h1>RAG Platform</h1>
+    <p class="muted" style="margin-top:6px">Sign in with your organisation account to continue.</p>
+    {% if error %}<div class="flash error" style="text-align:left;margin-top:14px">Sign-in failed. Please try again.</div>{% endif %}
+    <a class="btn" href="{% url 'oidc_authentication_init' %}">Sign in with SSO</a>
+  </div>
+</div>
+{% endblock %}

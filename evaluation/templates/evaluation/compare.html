@@ -1,0 +1,43 @@
+{% extends "web/base.html" %}
+{% block title %}Compare runs · Evaluation{% endblock %}
+{% block content %}
+{% include "evaluation/_style.html" %}
+<div class="head">
+  <div>
+    <p class="muted small"><a href="{% url 'evaluation_home' %}">Evaluation</a> / Compare</p>
+    <h1>Compare runs</h1>
+    <p class="sub">The best value in each column is outlined. Compare runs of the same dataset for a fair result.</p>
+  </div>
+</div>
+
+<div class="card flush">
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th style="min-width:230px">Run</th>{% for c in columns %}<th>{{ c.label }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for row in rows %}
+      <tr>
+        <td><a class="cell-title" href="{% url 'evaluation_run_page' row.run.pk %}">{{ row.run.name }}</a>
+          <div class="cell-sub">{{ row.run.instance_name }} · {{ row.run.dataset.name }}</div></td>
+        {% for cell in row.cells %}
+          <td>{% if cell.value is None %}<span class="score na">–</span>{% else %}<span class="score {{ cell.cls }} {% if cell.best %}best{% endif %}">{% if cell.latency %}{{ cell.value }}{% else %}{{ cell.value|floatformat:2 }}{% endif %}</span>{% endif %}</td>
+        {% endfor %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+
+<div class="card section">
+  <h2>What differed</h2>
+  <p class="muted small">The Instance configuration each run used.</p>
+  {% for row in rows %}
+    <h3 style="margin-top:16px">{{ row.run.name }}</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Part</th><th>Approach</th><th>Chunking</th><th>Retrieval</th><th>Top K</th><th>Min score</th><th>Models</th></tr></thead>
+      <tbody>{% for line in row.config %}<tr><td>{{ line.file_type }}</td><td>{{ line.approach }}</td><td>{{ line.chunking|default:"—" }}</td><td>{{ line.retrieval|default:"—" }}</td><td>{{ line.top_k|default:"—" }}</td><td>{{ line.min_score|default_if_none:"—" }}</td><td class="small">{{ line.models|default:"—" }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  {% endfor %}
+</div>
+{% endblock %}
